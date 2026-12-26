@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tomato
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py first}
+    volumes:
+      - tomato-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato -d tomato"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD}@db:5432/tomato
+      JWT_SECRET: ${JWT_SECRET:?Run python scripts/init_env.py first}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      ENABLE_EVAL: ${ENABLE_EVAL:-false}
+      DISPATCH_WORKERS: ${DISPATCH_WORKERS:-3}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  tools:
+    profiles: ["tools"]
+    build:
+      context: .
+      target: tools
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD}@db:5432/tomato
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+volumes:
+  tomato-data:

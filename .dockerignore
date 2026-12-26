@@ -1,0 +1,8 @@
+*
+!requirements*.txt
+!pyproject.toml
+!tomato/
+!scripts/
+!tests/
+**/__pycache__
+**/*.pyc
