@@ -12,6 +12,16 @@ from scripts.simulate import auth, sign
 from tomato.main import create_app
 
 
+async def test_base_url_opens_swagger_and_unknown_paths_still_return_404(api):
+    result = await api.client.get("/", follow_redirects=True)
+    assert result.status_code == 200
+    assert result.url.path == "/docs" and "SwaggerUI" in result.text
+    assert (await api.client.head("/")).headers["location"] == "/docs"
+    missing = await api.client.get("/api/missing")
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "http_error"
+
+
 async def test_schema_auth_and_validation(api):
     await api.actors()
     docs = await api.client.get("/docs")

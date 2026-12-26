@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
 
 from . import actors, orders, payments, riders, support, tracking
 from .auth import RateLimiter
@@ -49,6 +50,10 @@ def create_app(settings: Settings | None = None):
     install_errors(app)
     for module in (actors, orders, payments, riders, tracking, support):
         app.include_router(module.router, prefix="/api")
+
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    async def home():
+        return RedirectResponse(url="/docs")
 
     @app.get("/health", tags=["Operations"])
     async def health(request: Request):
