@@ -1,5 +1,7 @@
 # Tomato Live
 
+[Live API and Swagger UI](https://tomato-live-api-sg4k.onrender.com/docs) · [Health check](https://tomato-live-api-sg4k.onrender.com/health)
+
 A food delivery backend with JWT roles, a durable dispatch queue, capacity reservations, live customer tracking, signed mock payments and order support. One FastAPI service runs the HTTP API, independent async workers and an SSE gateway. PostgreSQL 16 holds the queue, spatial index, reservations and history. No Redis, broker or model API key is needed.
 
 ## Run locally
@@ -129,11 +131,17 @@ Each SSE data field is a full order snapshot. Reconnect with the same bearer tok
 
 An English naive Bayes classifier recognizes tracking and delay questions offline. The read-only tools get_order, get_tracking and classify_delay use a single authorized database snapshot. The response includes answer, order_id, status, eta_seconds, delay_reason and tool_calls. A customer may omit order_id when exactly one order is active. The tool reports an observed stage or stale GPS and leaves unobserved causes unknown. Support does not call a hosted LLM.
 
-## Deploy on Render
+## Deploy on Render with Neon
 
-[Open the Blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Udhayakumar-K-J/india-ai-project) after pushing this repository. Review the plan for one Docker web service and one PostgreSQL 16 database in Singapore. The Blueprint generates JWT_SECRET and connects DATABASE_URL over the private network. Supply WEBHOOK_SECRET from the brief at initial setup. API and workers share the process. The image runs as a non-root user and binds to PORT. Validate /health and /docs, then run `python -m scripts.demo --url https://YOUR-SERVICE.onrender.com` against the running service.
+The evaluation deployment runs the API, queue workers and SSE gateway in one free Docker web service on Render. PostgreSQL 16 runs separately on Neon's Free plan. Both services use Singapore.
 
-The free setup is for evaluation. [Free instances](https://render.com/docs/free) can sleep, and free databases expire after 30 days. Warm the API before a timed evaluation. Service automatic deploys are turned off. Deploy the latest commit manually after code changes. For non-evaluation use, disable ENABLE_EVAL, set a fresh private webhook key and rotate JWT_SECRET to invalidate evaluation tokens. Do not use real customer information with the evaluation hooks enabled.
+1. For a new deployment, create a free PostgreSQL 16 project in [Neon](https://console.neon.tech/). In **Connect**, turn off connection pooling and copy the direct TLS connection string. The API uses its own pool and holds a dedicated connection for PostgreSQL LISTEN. A [transaction pooler](https://neon.com/docs/connect/connection-pooling) would break that listener.
+2. [Open the Blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Udhayakumar-K-J/india-ai-project) and review the single free web service. Supply the direct connection string as `DATABASE_URL` and the evaluator's mock signing key as `WEBHOOK_SECRET`. The Blueprint generates `JWT_SECRET`. Keep these values out of Git. For an existing service, edit its **Environment** page and select **Save and deploy**. The Blueprint leaves these externally supplied values alone on subsequent syncs.
+3. The image binds to `PORT` and creates the tables at startup. Check `/health` and `/docs`, then run `python -m scripts.demo --url https://YOUR-SERVICE.onrender.com` to verify the order flow. Recreate evaluation actors after switching to an empty database.
+
+[Render Free](https://render.com/docs/free) sleeps after 15 minutes without inbound traffic. The first request can take about a minute. [Neon Free](https://neon.com/docs/introduction/plans) has monthly compute and transfer limits. Avoid continuous keep-alive pings because the workers poll while the service is awake. This setup is for evaluation and has no uptime guarantee.
+
+Service automatic deploys are turned off. Deploy the latest commit manually after code changes. For non-evaluation use, disable ENABLE_EVAL, set a fresh private webhook key and rotate JWT_SECRET to invalidate evaluation tokens. Do not use real customer information with the evaluation hooks enabled.
 
 | Variable | Meaning |
 | --- | --- |
